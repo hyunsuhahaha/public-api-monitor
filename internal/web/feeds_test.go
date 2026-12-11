@@ -57,9 +57,31 @@ func TestTargetFeeds(t *testing.T) {
 		t.Fatalf("feed: %s", w.Body.String())
 	}
 	var all feed
-	xml.Unmarshal(get(t, h, "/feed.xml").Body.Bytes(), &all)
+	// an incident with a dated page links there, not to the service page
+	if l := one.Entries[2].Link.Href; !strings.HasPrefix(l, "https://pamon.example/i/") || !strings.HasSuffix(l, "-air-1.html") {
+		t.Fatalf("incident link %s", l)
+	}
+	combined := get(t, h, "/feed.xml").Body.Bytes()
+	xml.Unmarshal(combined, &all)
 	if len(all.Entries) != 5 { // 2 incidents, 1 schema change, 2 windows not over
 		t.Fatalf("combined feed: %d entries", len(all.Entries))
+	}
+	// every entry id is an address on the site, and each gets a page pointing at the entry's link
+	aliases := map[string]Alias{}
+	for _, a := range FeedAliases(combined) {
+		aliases[a.Path] = a
+	}
+	if len(aliases) != 5 || aliases["incidents/1"].To == "" || !strings.HasPrefix(aliases["incidents/1"].To, "/i/") ||
+		aliases["schema/1"].To != "/s/air.html" || !strings.Contains(aliases["schema/1"].Summary, "pm25Value") {
+		t.Fatalf("aliases: %+v", aliases)
+	}
+	page := string(AliasPage(aliases["schema/1"]))
+	if !strings.Contains(page, `<meta http-equiv="refresh" content="0; url=/s/air.html">`) || !strings.Contains(page, `<a href="/s/air.html">`) ||
+		!strings.Contains(page, "noindex") || !strings.Contains(page, "응답 형식 변경") {
+		t.Fatalf("alias page: %s", page)
+	}
+	if FeedAliases([]byte("not xml")) != nil {
+		t.Fatal("garbage gives aliases")
 	}
 	for _, p := range []string{"/feed/nope.xml", "/feed/air"} {
 		rec := httptest.NewRecorder()

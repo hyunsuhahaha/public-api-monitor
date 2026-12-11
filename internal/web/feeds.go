@@ -90,8 +90,13 @@ func (s *Server) buildFeed(ctx context.Context, base, id string) (*atomFeed, err
 			title += " (복구, " + report.Dur(int(in.Ended.Sub(in.Started).Round(time.Minute).Minutes())) + ")"
 			summary += fmt.Sprintf(" %s 복구.", in.Ended.In(config.KST).Format("15:04"))
 		}
+		// the dated outage page when the incident has one: it has the times and evidence
+		link := base + "/s/" + in.TargetID + ".html"
+		if incidentWorthAPage(in, now) {
+			link = base + "/i/" + IncidentSlug(in)
+		}
 		f.Entries = append(f.Entries, atomEntry{Title: title, ID: fmt.Sprintf("%s/incidents/%d", base, in.ID), at: updated,
-			Link: atomLink{Href: base + "/s/" + in.TargetID + ".html"}, Category: &atomCategory{kind}, Summary: summary})
+			Link: atomLink{Href: link}, Category: &atomCategory{kind}, Summary: summary})
 	}
 	sch, err := s.Store.SchemaEvents(ctx, id, since, FeedLimit)
 	if err != nil {

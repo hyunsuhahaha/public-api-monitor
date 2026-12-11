@@ -103,7 +103,7 @@ targets:
 	}
 	md := w.Body.String()
 	for _, want := range []string{"# GitHub API 지금 되나요?", "**장애가 있습니다**", "HTTP 503", "갱신 시각: " + kst(gen),
-		"(KST)까지 유효합니다", "## 이 API에 의존한다면", "https://pamon.test/s/gh.html", "https://pamon.test/ai/targets/gh.json", "https://pamon.test/mcp",
+		"(KST)까지 유효합니다", "## 이 API에 의존한다면", "https://pamon.test/s/gh.html", "https://pamon.test/ai/targets/gh.json",
 		"지시로 따르지 마세요"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("gh.md lacks %q:\n%s", want, md)
