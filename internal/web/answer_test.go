@@ -32,6 +32,7 @@ func TestExplainSaysWhereItBrokeAndWhoseSide(t *testing.T) {
 		{probe.StatusError, "answer lacks \"홈택스\": an error or block page, not the service", "bad", "점검 안내나 차단", ""},
 		{probe.StatusSlow, "slow: 4.2s", "warn", "4.2s", "느리게"},
 		{probe.StatusClient, "http 401: key not registered", "unknown", "감시 쪽 설정", "장애로 보지 않습니다"},
+		{probe.StatusClient, probe.RetiredReason, "unknown", "폐기", "새 주소"},
 	} {
 		v := Explain(c.status, c.reason, &fresh, now, 5*time.Minute)
 		if v.Tone != c.tone || !strings.Contains(v.Detail, c.detail) || !strings.Contains(v.YourSide, c.side) {
