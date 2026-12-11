@@ -33,7 +33,7 @@ type leadCache struct {
 func (s *Server) leadReport(ctx context.Context) (*leadtime.Report, error) {
 	s.lead.mu.Lock()
 	defer s.lead.mu.Unlock()
-	if s.lead.r == nil || time.Since(s.lead.at) > CacheFor {
+	if s.lead.r == nil || s.stale(s.lead.at) {
 		now := time.Now()
 		r, err := leadtime.Load(ctx, s.Store, s.Cfg, now.AddDate(0, 0, -LeadDays), now, now)
 		if err != nil {

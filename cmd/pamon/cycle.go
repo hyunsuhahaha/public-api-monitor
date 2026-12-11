@@ -83,10 +83,10 @@ func runCycle(log *slog.Logger, cfg *config.Config, prober *probe.Prober, dbPath
 		return nil
 	}
 	srv := &web.Server{Cfg: cfg, Store: st, LastCheck: m.LastCheck, SlowLimit: prober.Baseline.Limit,
-		Official:  off,
+		Official: off, Snapshot: true,
 		PublicURL: os.Getenv("PAMON_PUBLIC_URL"), Version: version, StartedAt: started}
 	start := time.Now()
-	spent, err := exportSite(srv.Handler(), cfg, exportDir)
+	spent, err := exportSite(srv.Handler(), cfg, exportDir, log)
 	attrs := []any{"took", time.Since(start).Round(time.Millisecond)}
 	for _, k := range slices.Sorted(maps.Keys(spent)) {
 		attrs = append(attrs, k, spent[k].Round(time.Millisecond))
@@ -196,8 +196,10 @@ func replayVerdicts(ctx context.Context, st *store.Store, cfg *config.Config, tr
 // ranges and comparison shifts the dashboard asks for (app.js RANGES and its shift map)
 var (
 	exportRanges = []string{"1h", "6h", "24h", "7d", "30d"}
-	exportShifts = map[string]string{"1h": "1d", "6h": "1d", "24h": "1d", "7d": "7d"}
-	unsafeChars  = regexp.MustCompile(`[^A-Za-z0-9._-]`)
+	// how often a running export logs its totals so far
+	exportProgressEvery = time.Minute
+	exportShifts        = map[string]string{"1h": "1d", "6h": "1d", "24h": "1d", "7d": "7d"}
+	unsafeChars         = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 )
 
 var incidentLink = regexp.MustCompile(`href="(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*-\d+\.html)"`)
@@ -289,13 +291,25 @@ func sitemap(base string, pages []string) []byte {
 }
 
 // exportSite returns the time spent per kind of URL (exportKind), for the cycle log.
-func exportSite(h http.Handler, cfg *config.Config, dir string) (map[string]time.Duration, error) {
+// With a log it also reports the running totals every exportProgressEvery, so a run the
+// scheduler kills for taking too long still says where its time went.
+func exportSite(h http.Handler, cfg *config.Config, dir string, log *slog.Logger) (map[string]time.Duration, error) {
 	spent := map[string]time.Duration{}
+	started, reported, n := time.Now(), time.Now(), 0
 	get := func(u string) ([]byte, error) {
 		rec := httptest.NewRecorder()
 		t0 := time.Now()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, u, nil))
 		spent[exportKind(u)] += time.Since(t0)
+		n++
+		if log != nil && time.Since(reported) >= exportProgressEvery {
+			reported = time.Now()
+			attrs := []any{"urls", n, "took", time.Since(started).Round(time.Second), "at", exportKind(u)}
+			for _, k := range slices.Sorted(maps.Keys(spent)) {
+				attrs = append(attrs, k, spent[k].Round(time.Millisecond))
+			}
+			log.Info("export progress", attrs...)
+		}
 		if rec.Code != http.StatusOK {
 			return nil, fmt.Errorf("GET %s: %d", u, rec.Code)
 		}

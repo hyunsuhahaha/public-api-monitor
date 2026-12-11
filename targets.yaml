@@ -1501,7 +1501,7 @@ targets:
     url: http://openapi.seoul.go.kr:8088/{{.Key}}/json/ListNecessariesPricesService/1/5/
     expect:
       - name: 가격(원)
-        pattern: '"A_PRICE"\s*:\s*"(\d+)"'
+        pattern: '"PRC"\s*:\s*"(\d+)"'
         min: 1
         max: 10000000
   - id: seoul-culture-events
@@ -1574,7 +1574,7 @@ targets:
     provider: 금융위원회
     category: 금융
     docs: https://www.data.go.kr/data/15094784/openapi.do
-    url: https://apis.data.go.kr/1160100/service/GetBondSecuritiesInfoService/getBondPriceInfo?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
+    url: https://apis.data.go.kr/1160100/GetBondSecuritiesInfoService_V2/getBondPriceInfo_V2?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
     freshness:   # 영업일 기준 시세: 주말·연휴를 넘겨도 5일 이상 멈추면 이상
       pattern: '"basDt"\s*:\s*"(\d{8})"'
       layout: "20060102"
@@ -1589,7 +1589,7 @@ targets:
     provider: 금융위원회
     category: 금융
     docs: https://www.data.go.kr/data/15094775/openapi.do
-    url: https://apis.data.go.kr/1160100/service/GetKrxListedInfoService/getItemInfo?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
+    url: https://apis.data.go.kr/1160100/GetKrxListedInfoService_V2/getItemInfo_V2?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
     freshness:   # 영업일 기준 시세: 주말·연휴를 넘겨도 5일 이상 멈추면 이상
       pattern: '"basDt"\s*:\s*"(\d{8})"'
       layout: "20060102"
@@ -1599,7 +1599,7 @@ targets:
     provider: 금융위원회
     category: 금융
     docs: https://www.data.go.kr/data/15094806/openapi.do
-    url: https://apis.data.go.kr/1160100/service/GetSecuritiesProductInfoService/getETFPriceInfo?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
+    url: https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V2/getETFPriceInfo_V2?serviceKey={{.Key}}&numOfRows=3&pageNo=1&resultType=json
     freshness:   # 영업일 기준 시세: 주말·연휴를 넘겨도 5일 이상 멈추면 이상
       pattern: '"basDt"\s*:\s*"(\d{8})"'
       layout: "20060102"

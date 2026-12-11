@@ -28,7 +28,7 @@ type accuracyCache struct {
 func (s *Server) transitions(ctx context.Context) map[string]store.Transition {
 	s.acc.mu.Lock()
 	defer s.acc.mu.Unlock()
-	if s.acc.m == nil || time.Since(s.acc.at) > CacheFor {
+	if s.acc.m == nil || s.stale(s.acc.at) {
 		m, err := s.Store.Transitions(ctx, time.Now().AddDate(0, 0, -AccuracyDays))
 		if err != nil {
 			return map[string]store.Transition{}
