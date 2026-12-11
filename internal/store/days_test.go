@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,5 +56,35 @@ func TestDaysMatchesRawVerdicts(t *testing.T) {
 	}
 	if len(want["a"]) != 4 || !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// The daily and latency queries must read only their time range: on the e2-micro host's
+// disk a whole-table walk made one export run past its time limit.
+func TestRangeQueriesUseTimeIndexes(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for q, want := range map[string]string{
+		`SELECT target, date(hour/1000, 'unixepoch', '+9 hours') AS d, SUM(counted) FROM hourly WHERE location='*' AND hour>=1 GROUP BY target, d`: "COVERING INDEX hourly_verdict_days",
+		`SELECT target, latency_ms FROM checks INDEXED BY checks_at WHERE at>=1 AND status IN ('ok') ORDER BY target, at`:                          "INDEX checks_at",
+	} {
+		rows, err := st.db.Query("EXPLAIN QUERY PLAN " + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var plan string
+		for rows.Next() {
+			var id, parent, notused int
+			var detail string
+			rows.Scan(&id, &parent, &notused, &detail)
+			plan += detail + "; "
+		}
+		rows.Close()
+		if !strings.Contains(plan, want) {
+			t.Errorf("%s\nplan %q, want %q", q, plan, want)
+		}
 	}
 }
