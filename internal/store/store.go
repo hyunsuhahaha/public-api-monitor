@@ -432,15 +432,16 @@ func (d Day) Uptime() float64 {
 	return float64(d.Healthy) / float64(d.Counted)
 }
 
-// Days returns per-target, per-KST-day aggregates of verdicts since a time.
+// Days returns per-target, per-KST-day aggregates of verdicts since a time (from the
+// hour that holds it). It reads the hourly rollups' verdict rows, which count with the
+// same rules as the verdicts (counts in store.go) and are written with them; KST is a
+// whole number of hours from UTC, so every hour falls in one day. Grouping 90 days of raw
+// verdicts instead took 40 s of CPU on the e2-micro host, rebuilt for every export.
 func (s *Store) Days(ctx context.Context, since time.Time) (map[string][]Day, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT target, date(at/1000, 'unixepoch', '+9 hours') AS d,
-		       SUM(status NOT IN ('client','maint')),
-		       SUM(status IN ('ok','slow','stale')),
-		       SUM(status IN ('slow','stale')),
-		       SUM(status IN ('error','down'))
-		FROM verdicts WHERE at>=? GROUP BY target, d ORDER BY target, d`, ms(since))
+		SELECT target, date(hour/1000, 'unixepoch', '+9 hours') AS d,
+		       SUM(counted), SUM(healthy), SUM(degraded), SUM(outage)
+		FROM hourly WHERE location='*' AND hour>=? GROUP BY target, d ORDER BY target, d`, hourOf(since))
 	if err != nil {
 		return nil, err
 	}
