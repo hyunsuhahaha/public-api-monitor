@@ -10,7 +10,8 @@ AI에게 장애 진단을 맡길 때: **https://pamon.hyunsuhahaha.workers.dev/l
 
 AI가 사용자 로그와 외부 관측을 비교할 수 있도록 공개 읽기 전용 데이터를 제공합니다. 시작 주소: **https://pamon.hyunsuhahaha.workers.dev/llms.txt**
 
-- **MCP 서버** `https://pamon.hyunsuhahaha.workers.dev/mcp` (Streamable HTTP, 인증 없음, 읽기 전용): `check_service(query)`, `list_problems()`, `list_services(category?)`. Claude Code: `claude mcp add --transport http pamon https://pamon.hyunsuhahaha.workers.dev/mcp`. 코드는 [deploy/access/mcp.mjs](deploy/access/mcp.mjs)
+- **진단 JSON** `ai/diagnostics.json`(전체)과 `ai/targets/{id}.json`(하나). AI가 먼저 찍어 보는 짧은 주소 `/status`, `/api/v1/status`, `/api/v1/incidents`와 피드 항목 id(`/incidents/{id}`, `/schema/{id}`)도 실제 페이지·데이터로 이어집니다.
+- **MCP 서버는 지금 꺼져 있습니다.** 코드([deploy/access/mcp.mjs](deploy/access/mcp.mjs))는 있지만 운영 중인 Worker가 그 이전 버전이라 `/mcp`를 포함한 모든 POST를 405로 막습니다. 그래서 llms.txt·AI 안내·답 페이지에서 안내를 뺐습니다. `deploy/access`에서 `npx wrangler deploy`로 Worker를 다시 배포하면 켜지고, 그때 안내를 되돌리면 됩니다.
 - **OpenAPI 3.1** `openapi.json`: ChatGPT GPT Actions 등 HTTP 도구용
 - 답 페이지 `s/{id}.html`의 Markdown 판 `s/{id}.md`와 schema.org JSON-LD
 
