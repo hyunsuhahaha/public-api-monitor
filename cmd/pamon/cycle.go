@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -481,8 +482,17 @@ func exportSite(h http.Handler, cfg *config.Config, dir string, log *slog.Logger
 			put("report.html", []byte(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=report/`+m+`.html">`))
 		}
 	}
+	// Feed entry ids (/incidents/{id}, ...) and the addresses assistants guess (/status)
+	// get a page each, collected from the feeds as they are written (web/aliases.go).
+	aliases := map[string]web.Alias{}
+	for _, a := range web.GuessAliases {
+		aliases[a.Path] = a
+	}
 	if b, err := get("/feed.xml"); err == nil {
 		put("feed.xml", b)
+		for _, a := range web.FeedAliases(b) {
+			aliases[a.Path] = a
+		}
 	}
 	// badges and the iframe card, for other people's READMEs and blogs
 	for _, f := range append([]string{"badge/summary.svg"}, embedFiles(cfg)...) {
@@ -500,6 +510,20 @@ func exportSite(h http.Handler, cfg *config.Config, dir string, log *slog.Logger
 			return spent, err
 		}
 		if err := put("feed/"+t.ID+".xml", b); err != nil {
+			return spent, err
+		}
+		for _, a := range web.FeedAliases(b) {
+			aliases[a.Path] = a
+		}
+	}
+	// about one per incident of 90 days (2,000+): an unchanged one keeps its file and
+	// mtime, so the rsync that publishes the export skips it
+	for _, p := range slices.Sorted(maps.Keys(aliases)) {
+		name, b := p+"/index.html", web.AliasPage(aliases[p])
+		if old, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name))); err == nil && bytes.Equal(old, b) {
+			continue
+		}
+		if err := put(name, b); err != nil {
 			return spent, err
 		}
 	}
@@ -523,6 +547,13 @@ func exportSite(h http.Handler, cfg *config.Config, dir string, log *slog.Logger
 		}
 		if err := put(dataFile(u), b); err != nil {
 			return spent, err
+		}
+		// the API address itself too, for assistants that guess it (no extension: the
+		// static host sends it without a type, which JSON readers take as it is)
+		if u == "/api/v1/status" || u == "/api/v1/incidents" {
+			if err := put(strings.TrimPrefix(u, "/"), b); err != nil {
+				return spent, err
+			}
 		}
 		if u == "/api/v1/incidents" {
 			var list []struct {

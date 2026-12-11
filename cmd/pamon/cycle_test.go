@@ -143,6 +143,16 @@ func TestMapCycleExportsVerifiedResults(t *testing.T) {
 	if len(status.Targets) != 4 {
 		t.Fatal("missing exported map targets")
 	}
+	// the addresses assistants guess before reading llms.txt
+	if b, err := os.ReadFile(filepath.Join(site, "status/index.html")); err != nil || !strings.Contains(string(b), "/status.html") {
+		t.Fatalf("status alias: %v %s", err, b)
+	}
+	for _, p := range []string{"api/v1/status", "api/v1/incidents"} {
+		b, err := os.ReadFile(filepath.Join(site, p))
+		if err != nil || !json.Valid(b) {
+			t.Fatalf("%s: %v", p, err)
+		}
+	}
 	for _, path := range []string{"llms.txt", "ai/index.html", "ai/diagnostics.json", "ai/targets/kakao-address.json"} {
 		b, err := os.ReadFile(filepath.Join(site, path))
 		if err != nil {
