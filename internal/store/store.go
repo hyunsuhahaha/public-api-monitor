@@ -460,13 +460,15 @@ func (s *Store) Days(ctx context.Context, since time.Time) (map[string][]Day, er
 
 // Latencies of healthy checks per target since a time (for percentiles), oldest first;
 // location "" for all.
+// Both latency queries name checks_at: without statistics SQLite chose (target, at) for
+// the ORDER BY and walked every check ever kept (20k pages against 540 for a day).
 func (s *Store) Latencies(ctx context.Context, since time.Time, location ...string) (map[string][]int64, error) {
 	loc := ""
 	if len(location) > 0 {
 		loc = location[0]
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT target, latency_ms FROM checks WHERE at>=? AND status IN ('ok','slow','stale') AND (?='' OR location=?) ORDER BY target, at`,
+		`SELECT target, latency_ms FROM checks INDEXED BY checks_at WHERE at>=? AND status IN ('ok','slow','stale') AND (?='' OR location=?) ORDER BY target, at`,
 		ms(since), loc, loc)
 	if err != nil {
 		return nil, err
@@ -494,7 +496,7 @@ type LatencySample struct {
 // first: what the adaptive slow limit learned before a restart.
 func (s *Store) LatencySamples(ctx context.Context, since time.Time, location string) (map[string][]LatencySample, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT target, latency_ms, status FROM checks WHERE at>=? AND status IN ('ok','slow','stale') AND location=? ORDER BY target, at`,
+		`SELECT target, latency_ms, status FROM checks INDEXED BY checks_at WHERE at>=? AND status IN ('ok','slow','stale') AND location=? ORDER BY target, at`,
 		ms(since), location)
 	if err != nil {
 		return nil, err
