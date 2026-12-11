@@ -109,6 +109,28 @@ func TestDockerAuthPrerequisiteAndTokenSecrecy(t *testing.T) {
 	}
 }
 
+// A repository with many refs advertises more than MaxBody; the check must read it to
+// the final flush instead of calling the cut-off body "incomplete".
+func TestGitAdvertisementLargerThanMaxBody(t *testing.T) {
+	pkt := func(s string) string { return fmt.Sprintf("%04x%s", len(s)+4, s) }
+	var b strings.Builder
+	b.WriteString(pkt("# service=git-upload-pack\n") + "0000")
+	b.WriteString(pkt(strings.Repeat("a", 40) + " HEAD\x00multi_ack\n"))
+	for i := 0; b.Len() < MaxBody+64<<10; i++ {
+		b.WriteString(pkt(fmt.Sprintf("%s refs/pull/%d/head\n", strings.Repeat("b", 40), i)))
+	}
+	b.WriteString("0000")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-git-upload-pack-advertisement")
+		w.Write([]byte(b.String()))
+	}))
+	defer srv.Close()
+	tg := target(t, fmt.Sprintf("targets:\n  - id: git\n    auth: none\n    classifier: git\n    accept: application/x-git-upload-pack-advertisement\n    url: %s/info/refs?service=git-upload-pack\n", srv.URL))
+	if r := New("test").Check(context.Background(), tg); r.Status != StatusOK {
+		t.Fatalf("%+v", r)
+	}
+}
+
 func TestGitSmartHTTPAdvertisement(t *testing.T) {
 	pkt := func(s string) string { return fmt.Sprintf("%04x%s", len(s)+4, s) }
 	ref := strings.Repeat("a", 40) + " HEAD\x00multi_ack thin-pack\n"

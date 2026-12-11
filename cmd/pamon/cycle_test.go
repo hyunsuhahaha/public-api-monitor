@@ -257,7 +257,7 @@ func TestMapCycleExportsVerifiedResults(t *testing.T) {
 	}
 	web2 := &web.Server{Cfg: cfg, Store: st, LastCheck: time.Now, PublicURL: "https://pamon.test"}
 	for range 2 {
-		if _, err := exportSite(web2.Handler(), cfg, site); err != nil {
+		if _, err := exportSite(web2.Handler(), cfg, site, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

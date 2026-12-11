@@ -48,6 +48,10 @@ type Server struct {
 	SlowLimit func(id string, ceil time.Duration) (limit, usual time.Duration, ok bool)
 	// Official holds providers' own status announcements by provider name (official.Fetch).
 	Official map[string]official.Status
+	// Snapshot: the data will not change while this server lives (pamon -cycle -export
+	// writes one moment's pages), so the status view and the 90-day reports are built
+	// once instead of every CacheFor. A live server leaves it false.
+	Snapshot bool
 
 	cache       respCache
 	aroundCache aroundCache // the checks around a moment, summed for traces (trace.go)
@@ -61,6 +65,9 @@ type Server struct {
 
 // CacheFor: the status JSON is rebuilt at most this often (the page polls it).
 const CacheFor = 30 * time.Second
+
+// stale reports whether something built at at is due to be rebuilt (never, for a Snapshot).
+func (s *Server) stale(at time.Time) bool { return !s.Snapshot && time.Since(at) > CacheFor }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -238,7 +245,7 @@ type StatusView struct {
 func (s *Server) view(ctx context.Context) (*StatusView, []byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cachedView == nil || time.Since(s.cachedAt) > CacheFor {
+	if s.cachedView == nil || s.stale(s.cachedAt) {
 		v, err := s.build(ctx)
 		if err != nil {
 			return nil, nil, err
