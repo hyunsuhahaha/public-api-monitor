@@ -72,3 +72,10 @@ test("renderLog draws every row and hands each to the trace card with its target
   again([{ at: "2026-10-26T00:00:00Z", status: "ok", latencyMs: 80 }]);
   assert.equal(log.children.length, 2);
 });
+
+test("a retired address (code 12) points at the new address and says it is excluded", () => {
+  const [cause, action] = advice("code 12: 폐기된 API 주소 (새 주소로 바꾸거나 targets.yaml에서 빼기)");
+  assert.equal(cause, "폐기된 API 주소");
+  assert.match(action, /targets\.yaml/);
+  assert.match(action, /자동으로 빠집니다/);
+});
