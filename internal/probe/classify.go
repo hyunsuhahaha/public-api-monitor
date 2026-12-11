@@ -52,6 +52,8 @@ func (s Status) Healthy() bool { return s == StatusOK || s == StatusSlow || s ==
 var (
 	codePatterns = []codePattern{
 		{re: regexp.MustCompile(`<returnReasonCode>\s*([^<\s]+)\s*</returnReasonCode>`)},
+		// the same gateway header when the call asked for resultType=json
+		{re: regexp.MustCompile(`"returnReasonCode"\s*:\s*"?([^",}\s]+)`)},
 		{re: regexp.MustCompile(`<resultCode>\s*([^<\s]+)\s*</resultCode>`)},
 		{re: regexp.MustCompile(`"resultCode"\s*:\s*"?([^",}\s]+)`)},
 		{re: regexp.MustCompile(`<CODE>\s*([^<\s]+)\s*</CODE>`)},
@@ -63,6 +65,7 @@ var (
 	}
 	msgPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`<returnAuthMsg>\s*([^<]+?)\s*</returnAuthMsg>`),
+		regexp.MustCompile(`"returnAuthMsg"\s*:\s*"([^"]*)"`),
 		regexp.MustCompile(`<resultMsg>\s*([^<]+?)\s*</resultMsg>`),
 		regexp.MustCompile(`"resultMsg"\s*:\s*"([^"]*)"`),
 		regexp.MustCompile(`<MESSAGE>\s*([^<]+?)\s*</MESSAGE>`),
@@ -138,6 +141,9 @@ func Classify(o Observation, slowAfter time.Duration) Verdict {
 	body := string(o.Body)
 	code := findCode(body)
 	msg := findFirst(msgPatterns, body)
+	if retired(o, code, body) {
+		return Verdict{Status: StatusClient, Code: code, Reason: RetiredReason}
+	}
 	switch {
 	case o.HTTPStatus >= 500:
 		return Verdict{Status: StatusDown, Code: code, Reason: httpReason(o.HTTPStatus, code, msg)}
@@ -178,6 +184,20 @@ func Classify(o Observation, slowAfter time.Duration) Verdict {
 		return Verdict{Status: StatusSlow, Code: code, Reason: "slow: " + o.Latency.Round(time.Millisecond).String()}
 	}
 	return Verdict{Status: StatusOK, Code: code}
+}
+
+// RetiredReason is the verdict reason for an address the data.go.kr gateway no longer
+// serves (code 12, NO_OPENAPI_SERVICE_ERROR: "해당 오픈API 서비스가 없거나 폐기됨").
+const RetiredReason = "code 12: 폐기된 API 주소 (새 주소로 바꾸거나 targets.yaml에서 빼기)"
+
+// retired: the gateway answered that the service at this address is gone. That is our
+// configuration, not the provider failing: the address moved (금융위원회's moved to
+// Get…Service_V2 in 2026-12 and stayed 0% until noticed) or the API was withdrawn. It is
+// "client" (확인 불가), so it leaves availability, SLO, incidents and alerts by itself
+// and is listed under 조치 필요 until the address is fixed.
+func retired(o Observation, code, body string) bool {
+	return code == "12" && o.HTTPStatus < 500 &&
+		(strings.Contains(body, "NO_OPENAPI_SERVICE_ERROR") || strings.Contains(body, "폐기"))
 }
 
 func findFirst(patterns []*regexp.Regexp, s string) string {

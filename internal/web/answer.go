@@ -50,6 +50,11 @@ func Explain(status probe.Status, reason string, checked *time.Time, now time.Ti
 		return Verdict{Tone: "bad", Headline: "장애가 있습니다", Detail: plainReason(reason),
 			YourSide: "당신만의 문제가 아닙니다. 외부에서도 같은 실패가 보입니다. 서비스가 복구될 때까지 기다리거나 공식 공지를 확인하세요."}
 	case probe.StatusClient:
+		if reason == probe.RetiredReason {
+			return Verdict{Tone: "unknown", Headline: "이 API 주소는 폐기됐습니다",
+				Detail:   "공공데이터포털이 이 주소의 서비스가 없거나 폐기됐다고 답합니다(code 12). 새 버전 주소로 옮겨졌을 수 있습니다.",
+				YourSide: "이 주소를 쓰고 있다면 공공데이터포털에서 새 주소를 확인하세요. 감시는 새 주소로 바뀔 때까지 가용률·장애 집계에서 뺍니다."}
+		}
 		return Verdict{Tone: "unknown", Headline: "판단할 수 없습니다",
 			Detail:   "감시 쪽 설정(인증키·호출 한도) 문제로 이 서비스의 상태를 확인하지 못했습니다.",
 			YourSide: "서비스 장애로 보지 않습니다. 가용률 계산에서도 뺍니다."}
