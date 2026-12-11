@@ -22,6 +22,9 @@ import (
 // MaxBody: enough to find the header and a timestamp; the rest is not read.
 const MaxBody = 256 << 10
 
+// MaxGitBody: a Git ref advertisement is read to its end (see the git classifier).
+const MaxGitBody = 4 << 20
+
 // Result is one finished check of one target.
 type Result struct {
 	TargetID   string
@@ -138,6 +141,12 @@ func (p *Prober) Check(ctx context.Context, t *config.Target) Result {
 		limit := int64(MaxBody)
 		if t.Classifier == "docker_token" {
 			limit = 65537
+		}
+		if t.Classifier == "git" {
+			// The ref advertisement is valid only up to its last flush, so it has to be
+			// read whole: octocat/Hello-World's grew past MaxBody (277 KB in 2026-12) and
+			// every check failed as "incomplete".
+			limit = MaxGitBody
 		}
 		if t.Artifact != nil {
 			limit = t.Artifact.MaxBytes + 1
