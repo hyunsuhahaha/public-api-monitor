@@ -107,6 +107,9 @@ CREATE TABLE IF NOT EXISTS hourly (
 	PRIMARY KEY (target, location, hour)
 );
 CREATE INDEX IF NOT EXISTS hourly_hour ON hourly(hour);
+-- Days: every target's verdict rows since a time, read from the index alone. Without it
+-- the query walked the whole table (196k pages of a 400 MB database against 1.7k).
+CREATE INDEX IF NOT EXISTS hourly_verdict_days ON hourly(location, hour, target, counted, healthy, degraded, outage);
 `
 
 func hourOf(t time.Time) int64 { return t.Truncate(time.Hour).UnixMilli() }
