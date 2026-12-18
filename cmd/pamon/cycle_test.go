@@ -444,6 +444,38 @@ targets:
 	}
 }
 
+func TestShareCard(t *testing.T) {
+	t.Setenv("PAMON_SITE_URL", "https://pamon.example/")
+	page := `<html><head><title>2026년 11월 27일 "국토부" 장애</title>
+<meta name="description" content="56분 동안 실패">
+</head><body></body></html>`
+	got := decorate(page, "i/2026-11-27-molit-apt-trade-3442.html")
+	for _, want := range []string{
+		`<link rel="canonical" href="https://pamon.example/i/2026-11-27-molit-apt-trade-3442.html">`,
+		`<meta property="og:type" content="article">`,
+		`<meta property="og:url" content="https://pamon.example/i/2026-11-27-molit-apt-trade-3442.html">`,
+		`<meta property="og:title" content="2026년 11월 27일 &quot;국토부&quot; 장애">`,
+		`<meta property="og:description" content="56분 동안 실패">`,
+		`<meta property="og:image" content="https://pamon.example/og.png">`,
+		`<meta name="twitter:card" content="summary_large_image">`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+	if i, j := strings.Index(got, "og:title"), strings.Index(got, "</head>"); i < 0 || i > j {
+		t.Fatal("tags not in head")
+	}
+	// an index page is a website, and a page without a title gets no card
+	if !strings.Contains(decorate(page, "i/index.html"), `content="website"`) || strings.Contains(decorate("<html><head></head></html>", "x.html"), "og:") {
+		t.Fatal("type or untitled page")
+	}
+	t.Setenv("PAMON_SITE_URL", "")
+	if strings.Contains(decorate(page, "index.html"), "og:") {
+		t.Fatal("no site address, no card")
+	}
+}
+
 func TestRemoveOldVersions(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "vendor"), 0o755)

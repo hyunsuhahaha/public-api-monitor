@@ -244,7 +244,9 @@ func decorate(s, name string) string {
 	token := regexp.MustCompile(`^[A-Za-z0-9_-]{8,128}$`)
 	var head string
 	if base := siteURL(); base != "" {
-		head += `<link rel="canonical" href="` + base + strings.TrimSuffix(name, "index.html") + `">` + "\n"
+		url := base + strings.TrimSuffix(name, "index.html")
+		head += `<link rel="canonical" href="` + url + `">` + "\n"
+		head += shareCard(s, name, base, url)
 	}
 	for _, m := range []struct{ meta, env string }{{"google-site-verification", "PAMON_GOOGLE_VERIFY"}, {"naver-site-verification", "PAMON_NAVER_VERIFY"}} {
 		if v := os.Getenv(m.env); token.MatchString(v) {
@@ -263,6 +265,38 @@ func decorate(s, name string) string {
 		}
 	}
 	return s
+}
+
+var (
+	pageTitle = regexp.MustCompile(`<title>([^<]+)</title>`)
+	pageDesc  = regexp.MustCompile(`<meta name="description" content="([^"]+)"`)
+)
+
+// shareCard: Open Graph and Twitter tags, so a link pasted into KakaoTalk, Slack, X or
+// a messenger shows the page's own title and summary over the site's card image
+// (static/og.png) instead of a bare URL. Taken from the page's <title> and description.
+func shareCard(s, name, base, url string) string {
+	m := pageTitle.FindStringSubmatch(s)
+	if m == nil || strings.Contains(s, `property="og:title"`) {
+		return ""
+	}
+	attr := strings.NewReplacer(`"`, "&quot;", "\n", " ").Replace
+	title, kind := attr(strings.TrimSpace(m[1])), "website"
+	if strings.HasPrefix(name, "i/") && name != "i/index.html" {
+		kind = "article"
+	}
+	tags := `<meta property="og:site_name" content="pamon">` + "\n" +
+		`<meta property="og:locale" content="ko_KR">` + "\n" +
+		`<meta property="og:type" content="` + kind + `">` + "\n" +
+		`<meta property="og:url" content="` + url + `">` + "\n" +
+		`<meta property="og:title" content="` + title + `">` + "\n" +
+		`<meta property="og:image" content="` + base + `og.png">` + "\n" +
+		`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` + "\n" +
+		`<meta name="twitter:card" content="summary_large_image">` + "\n"
+	if d := pageDesc.FindStringSubmatch(s); d != nil {
+		tags += `<meta property="og:description" content="` + d[1] + `">` + "\n"
+	}
+	return tags
 }
 
 // siteURL is the public address with a trailing slash, or "" when unset.
@@ -342,7 +376,7 @@ func exportSite(h http.Handler, cfg *config.Config, dir string, log *slog.Logger
 	// showed). The plain names are written too, for anything that links them directly.
 	assets := map[string][]byte{}
 	var bust []string
-	for _, f := range []string{"app.css", "app.js", "ops.js", "trace.js", "status.js", "report.js", "vendor/uPlot.min.css", "vendor/uPlot.iife.min.js", "vendor/uPlot.LICENSE"} {
+	for _, f := range []string{"app.css", "app.js", "ops.js", "trace.js", "status.js", "report.js", "vendor/uPlot.min.css", "vendor/uPlot.iife.min.js", "vendor/uPlot.LICENSE", "og.png"} {
 		b, err := get("/" + f)
 		if err != nil {
 			return spent, err
