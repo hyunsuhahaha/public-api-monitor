@@ -284,7 +284,7 @@ function handoffMarkdown(hours) {
   const burning = d.targets.filter((t) => t.burn1h >= 14.4 && t.burn5m >= 14.4 || t.burn6h >= 6 && t.burn30m >= 6);
   if (burning.length) L.push(`- 에러 버짓 소진 경보 ${burning.length}개: ` + burning.map((t) => `${t.name} 1h ${burnText(t.burn1h)} · 6h ${burnText(t.burn6h)}`).join(", "));
   const ours = d.targets.filter((t) => t.status === "client");
-  if (ours.length) L.push(`- 조치 필요 (우리 쪽) ${ours.length}개: ` + ours.map((t) => t.name).join(", ") + ` — ${[...new Set(ours.map((t) => t.reason))].join(" / ")}`);
+  if (ours.length) L.push(`- 측정 제외 (인증·설정 확인 필요) ${ours.length}건: ` + ours.map((t) => t.name).join(", ") + ` — ${[...new Set(ours.map((t) => t.reason))].join(" / ")}`);
   for (const x of d.silences || [])
     L.push(`- 🔕 알림 꺼짐: ${nm(x.target)} — ${at(x.until)}까지 (${x.author}${x.reason ? ": " + x.reason : ""}) · 이 동안 장애는 알림 없이 기록만 됨`);
   for (const m of d.maintenance || []) if (m.active || Date.parse(m.start) > now)
