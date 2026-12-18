@@ -12,7 +12,7 @@
 
 공공 API, 카카오·네이버 로그인, 홈택스, 은행·PG, AI API 등 160개를 5분마다 서울과 미국에서 직접 호출하고, 실패하면 어느 단계에서 실패했는지와 언제부터 언제까지였는지 남깁니다.
 
-예를 들어 11월 27일 밤 국토부 실거래가 API 4종이 2시간 동안 같이 죽었는데 공지는 없었습니다. 이런 기록이 날짜별로 쌓입니다.
+예를 들어 11월 27일 밤 국토부 실거래가 API 4종이 2시간 동안 같이 죽었습니다. 이런 기록이 날짜별로 쌓입니다.
 https://pamon.hyunsuhahaha.workers.dev/i/2026-11-27-molit-apt-trade-3442.html
 
 - 상태판: https://pamon.hyunsuhahaha.workers.dev/
@@ -42,7 +42,7 @@ https://pamon.hyunsuhahaha.workers.dev/i/2026-11-27-molit-apt-trade-3442.html
 - 사이트 생성이 9분 제한을 넘겨 갱신이 멈춘 장애를 프로파일링으로 찾아 고침 (상태 화면 생성 74초 → 1초)
 - 폐기된 API 주소를 자동으로 측정에서 빼는 분류
 
-11월 27일 국토부 실거래가 API 4종이 공지 없이 2시간 실패했을 때도 기록이 남았고, 다음 날 AI 어시스턴트가 이 기록을 근거로 읽어 갔습니다.
+11월 27일 국토부 실거래가 API 4종이 2시간 동시에 실패했을 때도 기록이 남았고, 다음 날 AI 어시스턴트(Claude)가 그 장애 페이지를 열어 갔습니다.
 
 https://pamon.hyunsuhahaha.workers.dev/
 
@@ -52,5 +52,5 @@ https://pamon.hyunsuhahaha.workers.dev/
 
 ## X (트위터) · 짧게
 
-공공 API·카카오 로그인·홈택스·결제·AI API 160개가 지금 되는지 5분마다 밖에서 확인하는 상태판을 만들었습니다. 공지 없는 공공 API 장애도 날짜별로 남습니다.
+공공 API·카카오 로그인·홈택스·결제·AI API 160개가 지금 되는지 5분마다 밖에서 확인하는 상태판을 만들었습니다. 상태 페이지가 없는 공공 API의 장애도 날짜별로 남습니다.
 https://pamon.hyunsuhahaha.workers.dev/

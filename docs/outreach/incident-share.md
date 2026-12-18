@@ -36,6 +36,6 @@ https://pamon.hyunsuhahaha.workers.dev/i/{장애 페이지}.html
 
 ```
 11/27 국토교통부 실거래가 API 장애 정리: 21:11~23:12 KST, 약 2시간
-아파트 매매·전월세, 연립다세대, 오피스텔 4종이 동시에 내부 서버 연결 거부(code 999)로 실패. 공지 없음.
+아파트 매매·전월세, 연립다세대, 오피스텔 4종이 동시에 내부 서버 연결 거부(code 999)로 실패.
 https://pamon.hyunsuhahaha.workers.dev/i/2026-11-27-molit-apt-trade-3442.html
 ```

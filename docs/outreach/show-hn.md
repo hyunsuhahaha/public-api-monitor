@@ -15,7 +15,7 @@ I built this because most outages I debugged started with "is it us or them?", a
 
 pamon calls one fixed, read-only function of 160 services every 5 minutes from Seoul and US West: Korean government data APIs, Kakao/Naver login, tax and government portals, banks and payment gateways, AI APIs, clouds, package registries. It judges the response content, not only the status code: a maintenance page served as 200, or an error code wrapped in a 200 body (common in Korean public APIs), counts as a failure. A failure shows which step broke (DNS, connect, TLS, server wait, HTTP code, data).
 
-Every real outage gets a dated page, so "was X down on <date>?" has an answer. On Nov 27 four Ministry of Land real-estate APIs failed together for two hours with no announcement; the next day an AI assistant fetched that page while someone was debugging it.
+Every real outage gets a dated page, so "was X down on <date>?" has an answer. On Nov 27 four Ministry of Land real-estate APIs failed together for two hours; the next day an AI assistant (Claude) fetched that outage page.
 
 Stack: one Go binary + SQLite (Litestream to GCS) on a GCP e2-micro, a 5-minute systemd timer exports a static site behind a Cloudflare Worker. SLOs, error budgets, multi-window burn-rate alerts, postmortems and runbooks are in the repo.
 
