@@ -20,7 +20,7 @@ test("per-second quota and unknown 429 are distinct from daily quota", () => {
 test("a bare 403 does not claim approval is missing", () => {
   assert.match(advice("http 403")[1], /확정할 수 없습니다/);
   assert.equal(advice("code 31")[0], "키 사용기간 만료");
-  assert.equal(advice("code 30")[0], "인증키 확인");
+  assert.equal(advice("code 30")[0], "인증 정보 미등록");
 });
 
 test("map quotas do not inherit public-portal traffic advice", () => {
