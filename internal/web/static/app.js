@@ -74,12 +74,12 @@ function renderStats(d) {
   const budget = f.budgetLeft;
   const bCls = budget >= 0.5 ? "c-ok-t" : budget >= 0 ? "c-deg-t" : "c-out-t";
   box.append(
-    statPanel("가용률 · " + RANGE_LABEL[d.range], pct(f.availability), "SLO " + pct(f.slo, 1) + " · 판정 가능 " + pct(f.coverage, 1) + ` (확인 불가 ${f.clientChecks || 0}회 제외)`, avCls),
-    statPanel("에러 버짓 잔여", f.availability < 0 ? "–" : budgetText(budget), budget < 0 ? "목표를 넘겨 실패함 (버짓 초과)" : "목표 대비 남은 실패 허용치", bCls, Math.max(0, budget) * 100, budget >= 0.5 ? C.ok : budget >= 0 ? C.deg : C.out),
-    clickable(statPanel("지금 실패 중", String(c.down || 0), `열린 장애 ${f.openIncidents}건 (장애는 연속 2회 실패부터)`, c.down ? "c-out-t" : "c-ok-t"), c.down, 2),
-    clickable(statPanel("지금 저하", String(c.degraded || 0), "느림·데이터 이상(오래됨·값 틀림)", c.degraded ? "c-deg-t" : "c-ok-t"), c.degraded, 1),
+    statPanel("가용률 · " + RANGE_LABEL[d.range], pct(f.availability), "SLO " + pct(f.slo, 1) + " · 판정 가능 " + pct(f.coverage, 1), avCls),
+    statPanel("에러 버짓 잔여", f.availability < 0 ? "–" : budgetText(budget), budget < 0 ? "버짓 초과" : "", bCls, Math.max(0, budget) * 100, budget >= 0.5 ? C.ok : budget >= 0 ? C.deg : C.out),
+    clickable(statPanel("지금 실패 중", String(c.down || 0), `열린 장애 ${f.openIncidents}건`, c.down ? "c-out-t" : "c-ok-t"), c.down, 2),
+    clickable(statPanel("지금 저하", String(c.degraded || 0), "", c.degraded ? "c-deg-t" : "c-ok-t"), c.degraded, 1),
     statPanel("응답 시간 p95", ms(f.p95), "p50 " + ms(f.p50) + " · p99 " + ms(f.p99), "c-blue-t"),
-    statPanel("확인 / 분", f.checksPerMin.toFixed(1), `정상 ${c.up || 0}${c.maint ? " · 점검 " + c.maint : ""} · 확인 불가 ${c.unknown || 0} / ${d.targets.length}개 API`, ""),
+    statPanel("확인 / 분", f.checksPerMin.toFixed(1), `정상 ${c.up || 0} / ${d.targets.length}`, ""),
   );
   const pill = $("fleet-pill");
   pill.className = "pill " + (c.down ? "out" : c.degraded || c.unknown ? "deg" : "ok");
@@ -203,34 +203,24 @@ function renderCorrel() {
   for (const m of maint.filter((m) => m.active || Date.parse(m.start) > Date.now())) {
     const r = el("div", "cg maint");
     r.append(el("span", "dot maint"), el("b", "", (m.active ? "점검 중 · " : "점검 예정 · ") + (m.note || "계획 점검")),
-      el("span", "cg-n", ` ${hm(m.start)} ~ ${hm(m.end)}`),
-      el("span", "cg-why", "이 시간의 판정은 가용률·SLO에서 빠지고 장애·알림을 만들지 않음"));
+      el("span", "cg-n", ` ${hm(m.start)} ~ ${hm(m.end)}`));
     const chips = el("span", "cg-chips");
     for (const id of m.targets) { const c = el("button", "chip", names[id] || id); c.onclick = () => openDrawer(id); chips.append(c); }
     r.append(chips); box.append(r);
   }
   const openBy = {};
   for (const i of state.incidents) if (isOpen(i)) openBy[i.target] = i;
-  if (wide) box.append(el("div", "cg wide-out", "⚠ 여러 공급자 API가 동시에 이상 — 공통 의존성 또는 이 모니터 쪽 네트워크 문제 확인"));
+  if (wide) box.append(el("div", "cg wide-out", "⚠ 여러 공급자 API 동시 이상"));
   // our side: the key, approval or quota, not the provider; a to-do list for the operator
   const ours = state.data.targets.filter((t) => t.status === "client");
   if (ours.length) {
     box.hidden = false;
     const r = el("div", "cg ours");
-    r.append(el("span", "dot client"), el("b", "", `측정 제외 · 인증·설정 확인 필요 ${ours.length}건`),
-      el("span", "cg-why", "모니터의 인증 정보 또는 호출 설정 문제로 제공기관 상태를 판정할 수 없어 가용률·SLO 산정에서 제외합니다."));
+    r.append(el("span", "dot client"), el("b", "", `특이사항 ${ours.length}건`));
     for (const t of ours) {
-      const [cause, action] = clientAdvice(t.reason), detail = el("div", "cg-detail");
+      const [cause] = clientAdvice(t.reason), detail = el("div", "cg-detail");
       const c = el("button", "chip", t.name); c.title = t.reason || ""; c.onclick = () => openDrawer(t.id);
-      detail.append(c, el("b", "", " · " + cause), el("span", "", " — " + action));
-      if (t.docs) {
-        try {
-          const url = new URL(t.docs);
-          if (url.protocol === "https:") {
-            const link = el("a", "chip", "API 안내·활용신청"); link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer"; detail.append(" ", link);
-          }
-        } catch (_) {}
-      }
+      detail.append(c, el("b", "", " · " + cause));
       r.append(detail);
     }
     box.append(r);
@@ -238,8 +228,7 @@ function renderCorrel() {
   for (const g of groups) {
     const r = el("div", "cg"), worst = Math.max(...g.bad.map((t) => sev(t.status)));
     r.append(el("span", "dot " + (worst >= 2 ? "down" : "slow")),
-      el("b", "", g.provider), el("span", "cg-n", ` API ${g.bad.length}/${g.total}개 동시 이상`),
-      el("span", "cg-why", "개별 API가 아니라 기관 쪽 문제일 가능성 — 하나의 원인으로 보세요"));
+      el("b", "", g.provider), el("span", "cg-n", ` API ${g.bad.length}/${g.total}개 동시 이상`));
     const chips = el("span", "cg-chips");
     for (const t of g.bad) {
       const c = el("button", "chip " + (sev(t.status) >= 2 ? "out" : "deg"), t.name + (openBy[t.id] ? ` #${openBy[t.id].id}` : ""));
