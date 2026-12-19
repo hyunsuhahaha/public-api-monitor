@@ -125,7 +125,7 @@ func (p *Prober) Check(ctx context.Context, t *config.Target) Result {
 	// query string carries the service key. Host and path only, and the path redacted too:
 	// Seoul's open API puts the key in the path (/{key}/json/...).
 	path := t.Redact(req.URL.Path)
-	_, span := telemetry.Tracer().Start(ctx, "GET "+req.URL.Host+path, trace.WithSpanKind(trace.SpanKindClient),
+	sctx, span := telemetry.Tracer().Start(ctx, "GET "+req.URL.Host+path, trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(attribute.String("http.request.method", "GET"), attribute.String("server.address", req.URL.Hostname()),
 			attribute.String("url.path", path)))
 	var o Observation
@@ -158,6 +158,7 @@ func (p *Prober) Check(ctx context.Context, t *config.Target) Result {
 	if err != nil {
 		span.SetStatus(codes.Error, t.Redact(err.Error()))
 	}
+	clock.traceSteps(sctx, telemetry.Tracer(), span, p.Now())
 	span.End()
 	o.Latency = p.Now().Sub(start)
 	if err != nil {

@@ -7,6 +7,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Phases splits one request's time into where it went: name lookup, TCP connect, TLS,
@@ -109,6 +113,55 @@ func (c *phaseClock) phases() Phases {
 	}
 	return Phases{RedirectMs: span(c.firstStart, c.hopStart), DNSMs: span(c.dnsStart, c.dnsDone), ConnectMs: span(c.connStart, c.connDone),
 		TLSMs: span(c.tlsStart, c.tlsDone), WaitMs: span(c.wrote, c.firstByte), Reused: c.reused}
+}
+
+// traceSteps puts the request's steps under its HTTP span: a child span per step, at the
+// times httptrace saw them, and each step's length on the HTTP span itself, so a trace
+// shows where the time went (DNS, TCP, TLS, the server, the body) and not one bar.
+// The steps are the ones Phases reports: the last request's, after any redirect, and no
+// DNS/TCP/TLS on a reused connection. A step that started and never finished is where the
+// request stopped (timeout or error); it ends at end and is marked an error.
+func (c *phaseClock) traceSteps(ctx context.Context, tracer trace.Tracer, parent trace.Span, end time.Time) {
+	ph := c.phases()
+	parent.SetAttributes(attribute.Int64("pamon.redirect_ms", ph.RedirectMs), attribute.Int64("pamon.dns_ms", ph.DNSMs),
+		attribute.Int64("pamon.connect_ms", ph.ConnectMs), attribute.Int64("pamon.tls_ms", ph.TLSMs),
+		attribute.Int64("pamon.wait_ms", ph.WaitMs), attribute.Bool("pamon.reused", ph.Reused))
+
+	type step struct {
+		name   string
+		a, b   time.Time
+		failed bool
+	}
+	c.mu.Lock()
+	var steps []step
+	if !c.hopStart.IsZero() {
+		steps = append(steps, step{"redirect", c.firstStart, c.hopStart, false})
+	}
+	if !c.reused {
+		steps = append(steps, step{"dns", c.dnsStart, c.dnsDone, c.dnsErr}, step{"connect", c.connStart, c.connDone, c.connErr},
+			step{"tls", c.tlsStart, c.tlsDone, c.tlsErr})
+	}
+	steps = append(steps, step{"send", c.gotConn, c.wrote, false}, step{"wait", c.wrote, c.firstByte, false},
+		step{"body", c.firstByte, end, false})
+	c.mu.Unlock()
+
+	for _, st := range steps {
+		if st.a.IsZero() {
+			continue
+		}
+		unfinished := st.b.IsZero()
+		if unfinished {
+			st.b = end
+		}
+		_, s := tracer.Start(ctx, st.name, trace.WithTimestamp(st.a))
+		switch {
+		case st.failed:
+			s.SetStatus(codes.Error, st.name+" failed")
+		case unfinished:
+			s.SetStatus(codes.Error, st.name+" did not finish")
+		}
+		s.End(trace.WithTimestamp(st.b))
+	}
 }
 
 // Stalled phases, as metric labels, and how a timeout's reason names them.
