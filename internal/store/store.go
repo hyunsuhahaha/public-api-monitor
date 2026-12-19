@@ -132,7 +132,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one writer; SQLite serialises anyway
-	if _, err := db.Exec(schema + rollupSchema + officialSchema + officialIncidentsSchema + typesSchema + transitionsSchema); err != nil {
+	if _, err := db.Exec(schema + rollupSchema + officialSchema + officialIncidentsSchema + typesSchema + transitionsSchema + minutesSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -167,6 +167,10 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	if err := st.backfillTransitions(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := st.backfillMinutes(context.Background()); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -252,6 +256,9 @@ func (s *Store) SaveCheck(ctx context.Context, r probe.Result) error {
 	}
 	c, h, d, o := counts(r.Status)
 	if err := rollCheck(ctx, tx, r.TargetID, r.Location, r.At, c, h, d, o, r.LatencyMS); err != nil {
+		return err
+	}
+	if err := markMinute(ctx, tx, r.Location, r.At); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -913,6 +920,9 @@ func (s *Store) Prune(ctx context.Context, before time.Time) (int64, error) {
 	// raw rows go after the retention; the hourly rollups (a few KB per API per day) are
 	// kept 4x longer, so months-long trends stay
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM hourly WHERE hour<?`, ms(time.Now().Add(-4*time.Since(before)))); err != nil {
+		return 0, err
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM monitor_minutes WHERE minute<?`, ms(time.Now().Add(-4*time.Since(before)))); err != nil {
 		return 0, err
 	}
 	for _, q := range []string{`DELETE FROM checks WHERE at<?`, `DELETE FROM verdicts WHERE at<?`, `DELETE FROM followups WHERE at<?`} {

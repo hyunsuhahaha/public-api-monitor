@@ -85,6 +85,36 @@ func TestCheckPhasesRoundTrip(t *testing.T) {
 	}
 }
 
+// The monitor's own minutes: written with each check, and built from the raw checks for
+// a database from before the table.
+func TestMonitorMinutes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.db")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	at := time.Now().Truncate(time.Minute)
+	for _, d := range []time.Duration{0, 10 * time.Second, 3 * time.Minute} {
+		if err := st.SaveCheck(ctx, probe.Result{TargetID: "a", Location: "l", At: at.Add(d), Status: probe.StatusOK}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.MonitorMinutes(ctx, at.Add(-time.Hour))
+	if err != nil || len(got["l"]) != 2 || !got["l"][0].Equal(at) || !got["l"][1].Equal(at.Add(3*time.Minute)) {
+		t.Fatalf("two minutes: %v %v", got, err)
+	}
+	st.db.Exec(`DELETE FROM monitor_minutes`)
+	st.Close()
+	if st, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if got, _ := st.MonitorMinutes(ctx, at.Add(-time.Hour)); len(got["l"]) != 2 {
+		t.Fatalf("backfilled from checks: %v", got)
+	}
+}
+
 func TestFollowUpsRoundTrip(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "f.db"))
 	if err != nil {

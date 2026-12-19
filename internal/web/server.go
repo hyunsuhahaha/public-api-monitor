@@ -237,6 +237,9 @@ type StatusView struct {
 	Interval    string         `json:"interval"`
 	Summary     map[string]int `json:"summary"`
 	Targets     []TargetView   `json:"targets"`
+	// Monitor: each probe location's own record (when it was checking at all), so a
+	// reader can tell "no outage" from "nothing measured"
+	Monitor []MonitorLocation `json:"monitor"`
 }
 
 // view is the status view, built at most every CacheFor and shared by every handler
@@ -294,7 +297,12 @@ func (s *Server) build(ctx context.Context) (*StatusView, error) {
 	for _, in := range open {
 		openBy[in.TargetID] = in
 	}
-	v := &StatusView{GeneratedAt: now, Interval: s.Cfg.Interval.String(), Summary: map[string]int{}}
+	minutes, err := s.Store.MonitorMinutes(ctx, now.Add(-MonitorWindow-24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	v := &StatusView{GeneratedAt: now, Interval: s.Cfg.Interval.String(), Summary: map[string]int{},
+		Monitor: monitorHealth(s.Cfg, minutes, now)}
 	today := now.In(config.KST).Format("2006-01-02")
 	for _, t := range s.Cfg.Targets {
 		tv := TargetView{ID: t.ID, Name: t.Name, Provider: t.Provider, Category: t.Category, Docs: t.Docs, Status: "unknown"}

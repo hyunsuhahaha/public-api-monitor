@@ -113,6 +113,10 @@ func TestStatusAPI(t *testing.T) {
 	if b.Status != "unknown" || b.Uptime30d != -1 {
 		t.Fatalf("b: %+v", b)
 	}
+	// the monitor's own record: location t checked within the last minutes
+	if len(v.Monitor) != 1 || v.Monitor[0].ID != "t" || v.Monitor[0].LastAt == nil || v.Monitor[0].Stopped || v.Monitor[0].GapCount != 0 {
+		t.Fatalf("monitor: %+v", v.Monitor)
+	}
 }
 
 func TestIncidentsAPI(t *testing.T) {
