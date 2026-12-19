@@ -11,7 +11,7 @@ locals {
 }
 
 resource "google_project_service" "apis" {
-  for_each           = toset(["compute.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com"])
+  for_each           = toset(["compute.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "iap.googleapis.com"])
   service            = each.key
   disable_on_destroy = false
 }
@@ -70,6 +70,20 @@ resource "google_compute_firewall" "web" {
       protocol = "tcp"
       ports    = [allow.value]
     }
+  }
+  depends_on = [google_project_service.apis]
+}
+
+# SSH only through Google's IAP tunnel (gcloud compute ssh --tunnel-through-iap): port 22
+# is closed to the internet, and a session needs both OS Login and IAP permission. The
+# network's default-allow-ssh and default-allow-rdp (0.0.0.0/0) were deleted.
+resource "google_compute_firewall" "iap_ssh" {
+  name          = "allow-iap-ssh"
+  network       = "default"
+  source_ranges = ["35.235.240.0/20"]
+  allow {
+    protocol = "tcp"
+    ports    = ["22"]
   }
   depends_on = [google_project_service.apis]
 }
