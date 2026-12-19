@@ -33,6 +33,9 @@ jobs:
       - run: terraform -chdir=deploy/terraform/oci fmt -check -recursive
       - run: terraform -chdir=deploy/terraform/oci init -backend=false -input=false
       - run: terraform -chdir=deploy/terraform/oci validate
+      - run: terraform -chdir=deploy/terraform/gcp fmt -check -recursive
+      - run: terraform -chdir=deploy/terraform/gcp init -backend=false -input=false
+      - run: terraform -chdir=deploy/terraform/gcp validate
       - run: pipx install ansible-core && ansible-galaxy collection install ansible.posix community.general
       - name: ansible syntax check
         working-directory: deploy/ansible

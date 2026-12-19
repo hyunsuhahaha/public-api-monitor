@@ -4,32 +4,24 @@ e2-micro 한 대(무료 한도: us-west1, 표준 디스크 30GB)에서 5분마�
 
 ## 처음부터 다시 만들기
 
+GCP 리소스(API 활성화, 서비스 계정, DB 버킷과 쓰기 권한, 비밀 3개와 읽기 권한, `allow-web` 방화벽, 고정 IP, VM)는 [deploy/terraform/gcp](../terraform/gcp)에 있습니다. 상태 파일은 관리자 PC에만 두고(gitignore), 비밀의 **값**은 Terraform을 거치지 않습니다.
+
 ```sh
-P=pamon-2bad08                                    # 프로젝트 ID
-SA=pamon-host@$P.iam.gserviceaccount.com
-gcloud services enable compute.googleapis.com storage.googleapis.com secretmanager.googleapis.com --project $P
-gcloud iam service-accounts create pamon-host --project $P
-gcloud storage buckets create gs://$P-db --location=us-west1 --uniform-bucket-level-access --public-access-prevention --project $P
-gcloud storage buckets add-iam-policy-binding gs://$P-db --member=serviceAccount:$SA --role=roles/storage.objectAdmin
-gcloud compute firewall-rules create allow-web --network=default --allow=tcp:80,tcp:443 --target-tags=web --project $P
-gcloud compute instances create pamon-host --project $P --zone us-west1-b --machine-type e2-micro \
-  --image-family debian-12 --image-project debian-cloud --boot-disk-size 30GB --boot-disk-type pd-standard \
-  --service-account $SA --scopes cloud-platform --tags web --metadata enable-oslogin=TRUE
-gcloud compute addresses create pamon-ip --addresses=<VM 외부 IP> --region us-west1 --project $P   # IP 고정
+cd deploy/terraform/gcp
+cp terraform.tfvars.example terraform.tfvars          # project = "<프로젝트 ID>"
+export GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token)   # 또는 gcloud auth application-default login
+terraform init && terraform apply
 ```
 
-Secret Manager(설정의 유일한 원본, VM 서비스 계정에는 앞의 둘만 읽기 권한):
+VM에는 `deletion_protection`이 켜져 있어 `terraform destroy`나 콘솔 삭제가 막힙니다. 일부러 지울 때만 먼저 끄세요.
+
+Secret Manager(설정의 유일한 원본, VM 서비스 계정에는 앞의 둘만 읽기 권한). 비밀 자체는 Terraform이 만들고, 값은 `gcloud secrets versions add <이름> --data-file=<파일>`로 넣습니다.
 
 | 이름 | 내용 |
 |---|---|
 | `pamon-env` | API 키, `PAMON_WEBHOOK_URL`, `PAMON_PUBLIC_URL`, `PAMON_SITE_URL`, 공개값(`PAMON_CF_BEACON` 등). docker `--env-file` 형식 |
-| `caddy-env` | `PAMON_HOST=<IP를 -로 이은>.sslip.io`, `PAMON_GATEWAY_SECRET=<Worker의 GATEWAY_SECRET과 같은 값>` |
+| `caddy-env` | `PAMON_HOST=<terraform output pamon_host>`, `PAMON_GATEWAY_SECRET=<Worker의 GATEWAY_SECRET과 같은 값>` |
 | `pamon-seed-key` | 옛 `db-seed` 릴리스 백업의 gpg 암호 (서버는 읽지 않음) |
-
-```sh
-gcloud secrets add-iam-policy-binding pamon-env --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor --project $P
-gcloud secrets add-iam-policy-binding caddy-env --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor --project $P
-```
 
 서버에 [host](host)를 `/opt/pamon`으로 복사하고 `sudo bash /opt/pamon/setup.sh`. 디스크가 비어 있으면 `restore` 컨테이너가 Cloud Storage 복제본에서 DB를 되살린 뒤 시작합니다. Worker는 `wrangler.jsonc`의 `ORIGIN_URL`을 이 주소로 두고 배포합니다.
 

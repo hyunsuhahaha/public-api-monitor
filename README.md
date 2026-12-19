@@ -61,7 +61,7 @@ AI에 [`ai/index.html`](https://pamon.hyunsuhahaha.workers.dev/ai/index.html) �
 | **판정** | 6단계(정상·느림·데이터 이상·오류·장애·확인 불가), API별로 학습한 평소 속도 기준의 "느림", 미국·한국 지점별 결과(한국 서비스는 한국 기준, 나머지는 한 곳이라도 실패하면 장애) |
 | **SRE** | API별 SLO와 에러 버짓, 모니터 자체 SLO와 burn-rate 알림, 게임데이(장애 주입 훈련), 포스트모템, 런북 |
 | **관측성** | Prometheus 지표, OpenTelemetry 트레이스(확인 1건 = 트레이스 1개: 대기 → HTTP 호출 → 판정, 로그에 trace_id), 구조화 로그 |
-| **인프라** | Go 단일 바이너리, SQLite + Litestream(GCS), GCP e2-micro, Cloudflare Workers·D1, Secret Manager, Prometheus·Grafana·Jaeger, Terraform(OCI), Ansible, 멀티 아키텍처 이미지, GitHub Actions(CI·외부 감시) |
+| **인프라** | Go 단일 바이너리, SQLite + Litestream(GCS), GCP e2-micro, Cloudflare Workers·D1, Secret Manager, Prometheus·Grafana·Jaeger, Terraform(GCP·OCI), Ansible, 멀티 아키텍처 이미지, GitHub Actions(CI·외부 감시) |
 | **운영 중 잡은 것** | 에어코리아 API 타임아웃은 우리 네트워크가 아니라 기관 서버 쪽: 대부분은 일부 요청만 걸려 재시도하면 바로 되고, 가끔 기관 전체가 30~57초씩 느려짐. 출근 시간대 버스 API 지연, 내 모니터의 오탐 3종 (아래) |
 
 ## 분야별 감시 대상과 키 없는 확인
@@ -232,7 +232,7 @@ internal/report      월간 가용성 리포트 (웹·마크다운)
 cmd/fakeapi          게임데이용 가짜 공공 API (장애 모드 전환)
 deploy/gameday       게임데이: 중앙 + 원격 감시기 + 가짜 API, 시나리오 실행기
 docs/                게임데이 결과, 포스트모템, 런북
-deploy/              Prometheus 설정, 자체 SLO 알림 규칙, Grafana 대시보드, Terraform(OCI), Ansible
+deploy/              Prometheus 설정, 자체 SLO 알림 규칙, Grafana 대시보드, Terraform(GCP 운영·OCI 대안), Ansible
 targets.yaml         감시 대상 API 목록
 ```
 
@@ -327,7 +327,7 @@ Docker는 이미지 레이어를 내려받거나 컨테이너를 실행하지 �
                └── Litestream ──▶ Cloud Storage (1초 안에 복제, 7일 보관)
 ```
 
-- **서버:** [deploy/gcp/host](deploy/gcp/host)에 있는 것이 전부입니다. systemd 타이머가 5분마다 이미지(`ghcr.io/.../public-api-monitor:latest`)로 한 바퀴를 돌리고, 결과 사이트를 한 번에 바꿔 끼웁니다(`rsync`). 한 바퀴는 89개 검사 약 15초, 내보내기 약 5초입니다.
+- **서버:** GCP 리소스는 [deploy/terraform/gcp](deploy/terraform/gcp), VM 안은 [deploy/gcp/host](deploy/gcp/host)에 있는 것이 전부입니다. systemd 타이머가 5분마다 이미지(`ghcr.io/.../public-api-monitor:latest`)로 한 바퀴를 돌리고, 결과 사이트를 한 번에 바꿔 끼웁니다(`rsync`). 한 바퀴는 89개 검사 약 15초, 내보내기 약 5초입니다.
 - **DB:** VM 디스크에 계속 있고, Litestream이 바뀐 WAL을 1초 간격으로 Cloud Storage에 올립니다. 새 디스크는 시작할 때 복제본에서 자동 복원합니다(`restore` 컨테이너, DB가 이미 있으면 건드리지 않음). 복제본을 따로 복원해 손상 검사와 행 수까지 운영 DB와 같은 것을 확인했습니다.
 - **입구만 통과:** Caddy는 Worker가 붙이는 `X-Pamon-Gateway` 헤더가 없는 요청에 403을 줍니다. 그래서 모든 방문이 접속 기록에 남습니다. Worker는 `ORIGIN_URL`이 있으면 거기서, 없으면 GitHub Pages에서 읽습니다.
 - **설정과 비밀값:** 원본은 GCP Secret Manager 하나입니다(`pamon-env`, `caddy-env`, 백업 암호 `pamon-seed-key`). `setup.sh`가 시작할 때 읽어 root만 읽는 파일로 둡니다. VM의 서비스 계정은 자기 버킷 쓰기와 이 두 비밀 읽기만 할 수 있고, 키 파일은 없습니다. Worker 쪽 비밀(관리자 토큰, 게이트웨이 헤더)은 Worker Secret입니다.
@@ -346,7 +346,7 @@ deploy\local\stop-wsl.ps1    # 중지
 - 시작할 때마다 저장소에서 다시 빌드하고, 죽으면 10초 뒤 다시 띄우며, 로그가 50MB를 넘으면 한 번 돌립니다.
 - PC가 꺼지거나 절전에 들어가면 멈춥니다. 다시 켠 뒤 `start-wsl.ps1`을 실행하면 같은 DB에 이어서 쌓입니다.
 
-## 배포 (OCI 무료 서버 + Ansible)
+## 다른 배포 경로: OCI 무료 서버 + Ansible
 
 ```bash
 cd deploy/terraform/oci
@@ -362,7 +362,7 @@ ansible-playbook site.yml --ask-vault-pass     # 중앙 + [probes]에 적은 원
 - **Terraform:** VCN, 인터넷 게이트웨이, 보안 목록(SSH는 내 IP만, 80/443 공개), A1 Flex VM(Ubuntu 24.04 ARM).
 - **Ansible:** 보안 업데이트 자동화, 시간 동기화(원격 결과의 시각 검증), 키 전용 SSH, OCI 이미지의 iptables 차단 해제, Docker, 그리고 중앙에는 pamon + Caddy(도메인이 있으면 HTTPS 자동 발급) + Prometheus + Grafana(`/grafana`), 원격 감시기에는 pamon만.
 - **이미지:** CI가 amd64·arm64 이미지를 `ghcr.io/hyunsuhahaha/public-api-monitor`에 올립니다.
-- **CI:** 테스트(race 포함), `terraform validate`, Ansible 문법 검사, 그리고 **매주 월요일 감시 중인 API 주소가 아직 살아 있는지 확인**(폐기되면 실패).
+- **CI:** 테스트(race 포함), `terraform validate`(GCP·OCI), Ansible 문법 검사, 그리고 **매주 월요일 감시 중인 API 주소가 아직 살아 있는지 확인**(폐기되면 실패).
 
 키는 [공공데이터포털](https://www.data.go.kr)의 **일반 인증키(Decoding)** 를 씁니다. API마다 따로 활용신청해야 합니다. 서울 열린데이터광장 API는 `sample` 키로도 동작합니다(행 수 제한).
 
