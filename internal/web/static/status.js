@@ -53,6 +53,31 @@ function lasting(t, open) {
   return (m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분째` : `${m}분째`);
 }
 
+const ago = (d) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(d)) / 60000)); return m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const span = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`);
+const STALE_MIN = 15; // as GapAfter on the server
+
+// The monitor's own record: a 정상 is worth as much as the checking behind it.
+// Per location: last check, share of the last 30 days measured, gaps (>15 min, no check).
+function renderMonitor(locs) {
+  const box = $("mon"); box.replaceChildren();
+  for (const l of locs || []) {
+    const row = el("div", "loc"), h = el("div", "loc-h");
+    let facts, cls = "muted";
+    if (!l.lastAt) facts = "기록 없음";
+    else if (l.stopped) { facts = `${span(l.gaps[0].minutes)}째 멈춤`; cls = "st out"; }
+    else facts = `${ago(l.lastAt)} · ${pct(l.coverage)}` + (l.gapCount ? ` · 공백 ${l.gapCount}회` : "");
+    h.append(el("b", "", l.name || l.id), el("span", cls, facts));
+    row.append(h);
+    if (l.gaps.length && !l.stopped) {
+      const ul = el("ul", "gaps");
+      for (const g of l.gaps.slice(0, 3)) ul.append(el("li", "", `${kst(g.from, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} · ${span(g.minutes)}`));
+      row.append(ul);
+    }
+    box.append(row);
+  }
+}
+
 const rank = (t) => ({ out: 0, deg: 1, maint: 2 })[(NOW[t.status] || [])[1]] ?? 3;
 
 function render(st, incs) {
@@ -66,6 +91,13 @@ function render(st, incs) {
     : deg.length ? `API ${deg.length}개가 느리거나 데이터가 이상합니다` : "모든 API가 정상입니다";
   banner.replaceChildren(el("div", "title", title),
     el("small", "", `${ts.length}개 API · ${kst(st.generatedAt, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 확인`));
+  // an old page must not pass for a current 정상
+  const age = (Date.now() - Date.parse(st.generatedAt)) / 60000;
+  if (age > STALE_MIN) {
+    banner.className = "banner deg";
+    banner.append(el("small", "", `⚠ ${span(Math.round(age))} 전 정보`));
+  }
+  renderMonitor(st.monitor);
   if (bad.length + deg.length) {
     const ul = el("ul", "probs");
     for (const t of [...bad, ...deg]) {
