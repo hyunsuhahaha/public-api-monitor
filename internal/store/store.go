@@ -127,7 +127,14 @@ CREATE INDEX IF NOT EXISTS followups_target_at ON followups(target, at);
 `
 
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path)
+	// Another process writes this file too: Litestream, every second (its _litestream_seq
+	// table and checkpoints). A transaction that reads first and then writes (BEGIN is
+	// DEFERRED by default) cannot wait for that writer: SQLite fails the upgrade at once
+	// with SQLITE_BUSY, or SQLITE_BUSY_SNAPSHOT (517) when the other write landed after
+	// its read, and busy_timeout is never consulted. Starting every transaction IMMEDIATE
+	// takes the write lock up front, where busy_timeout does wait. busy_timeout is set
+	// here, not only in the schema, so a connection the pool reopens has it as well.
+	db, err := sql.Open("sqlite", path+"?_txlock=immediate&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
 	}
