@@ -13,6 +13,12 @@ export GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token)   # 또는 gc
 terraform init && terraform apply
 ```
 
+SSH는 IAP 터널로만 들어갑니다. 22번은 Google IAP 대역(`35.235.240.0/20`)에만 열려 있고, 네트워크 기본 규칙 `default-allow-ssh`와 `default-allow-rdp`는 지웠습니다. 새 프로젝트에서도 그 둘은 지우세요.
+
+```sh
+gcloud compute ssh pamon-host --zone us-west1-b --tunnel-through-iap
+```
+
 VM에는 `deletion_protection`이 켜져 있어 `terraform destroy`나 콘솔 삭제가 막힙니다. 일부러 지울 때만 먼저 끄세요.
 
 Secret Manager(설정의 유일한 원본, VM 서비스 계정에는 앞의 둘만 읽기 권한). 비밀 자체는 Terraform이 만들고, 값은 `gcloud secrets versions add <이름> --data-file=<파일>`로 넣습니다.
