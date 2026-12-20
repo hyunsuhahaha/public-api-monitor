@@ -1,43 +1,40 @@
 # GeekNews 초안 (Show GN)
 
-**제목** (GeekNews 제목은 짧게)
+**제목**
 
-> Show GN: pamon – "카카오 로그인 지금 안 되나요?"를 5분마다 밖에서 확인하는 상태판 (MCP 지원)
+> Show GN: pamon – 공공 API·카카오 로그인·홈택스 등 160개 서비스가 지금 되는지 5분마다 밖에서 확인하는 상태판
 
-**URL**: https://pamon.hyunsuhahaha.workers.dev/s/
+**URL**: https://pamon.hyunsuhahaha.workers.dev/
 
 **본문**
 
 ---
 
-장애 대응하다 보면 "우리 문제인가, 저쪽 문제인가"를 가리는 데 시간을 제일 많이 씁니다. 공식 상태 페이지는 늦게 바뀌거나 아예 없고(국내 서비스는 특히), 검색해 봐도 커뮤니티 글이 올라오기 전까지는 알 수가 없어서 직접 만들었습니다.
+장애 대응하다 보면 "우리 문제인가, 저쪽 문제인가"를 가리는 데 시간을 제일 많이 씁니다. 공식 상태 페이지는 늦게 바뀌거나 아예 없습니다. 공공데이터포털 API는 대부분 없습니다.
 
-**pamon**은 개발자와 사람들이 의존하는 서비스 160개를 5분마다 서울·미국 서부에서 직접 호출해 봅니다.
+pamon은 개발자가 의존하는 서비스 160개를 5분마다 서울과 미국 서부에서 직접 호출해 봅니다.
 
-- 공공데이터포털·서울 열린데이터 API 77개, 카카오·네이버 로그인, 홈택스·정부24, 은행·PG, OpenAI·Anthropic 등 AI API, AWS·네이버클라우드, Slack·Discord, npm·PyPI·Docker Hub·GitHub
-- 응답 코드만 보지 않고 내용까지 봅니다. 점검·차단 페이지가 200으로 와도 정상으로 치지 않고, 공공 API가 HTTP 200 안에 오류 코드를 넣어 보내는 것도 잡습니다. 인증이 필요한 API는 키 없이 불러 그 서비스 고유의 401 응답이 오는지로 확인합니다.
-- 실패하면 어느 단계에서 실패했는지(DNS·TCP·TLS·서버 대기·HTTP 코드) 쉬운 말로 보여 줍니다.
-- 공식 상태 페이지가 있는 곳(24곳)은 나란히 보여 주고, 공식 발표보다 몇 분 먼저/늦게 잡았는지도 따로 기록합니다.
+- 공공데이터포털·서울 열린데이터 API, 카카오·네이버 로그인, 홈택스·정부24, 은행·PG, OpenAI·Anthropic 등 AI API, 클라우드, Slack·Discord, npm·PyPI
+- 응답 코드만 보지 않고 내용까지 봅니다. 점검 페이지가 200으로 와도, 공공 API가 HTTP 200 안에 오류 코드를 넣어 보내도 실패로 잡습니다.
+- 실패하면 어느 단계에서 실패했는지(DNS·연결·TLS·서버 대기·HTTP 코드·데이터) 보여 줍니다.
+- 공식 상태 페이지가 있는 곳은 나란히 보여 주고, 공식 발표보다 몇 분 먼저/늦게 잡았는지 기록합니다.
 
-서비스마다 "OO 지금 되나요?" 답 페이지(`/s/{id}`)가 있고, 같은 내용의 JSON·Markdown·Atom 피드가 있습니다.
+실제 사례: 11월 27일 21:11~23:12 국토교통부 실거래가 API 4종이 동시에 내부 서버 연결 거부로 실패했고, 그 기록이 날짜별 페이지로 남았습니다. 다음 날에는 AI 어시스턴트(Claude)가 이 페이지를 열어 갔습니다.
+https://pamon.hyunsuhahaha.workers.dev/i/2026-11-27-molit-apt-trade-3442.html
 
-**AI 도구에서 바로 쓰기**: 개발자가 Claude Code나 Cursor에서 "토스페이먼츠 결제가 타임아웃 나는데 저쪽 장애야?"라고 물었을 때 AI가 추측 대신 관측 데이터를 보도록 원격 MCP 서버를 열었습니다. 인증 없음, 읽기 전용입니다.
+서비스마다 "OO 지금 되나요?" 답 페이지(`/s/{id}.html`)와 날짜별 장애 기록(`/i/`)이 있고, 같은 내용을 JSON·Atom 피드·README 배지로도 받을 수 있습니다. AI 어시스턴트용 안내(`/llms.txt`)와 OpenAPI(`/openapi.json`)도 있습니다.
 
-```sh
-claude mcp add --transport http pamon https://pamon.hyunsuhahaha.workers.dev/mcp
-```
-
-도구는 `check_service`(서비스 이름·호스트·실패한 URL로 조회), `list_problems`(지금 실패 중), `list_services` 세 개입니다. ChatGPT GPT Actions용 OpenAPI(`/openapi.json`)도 있습니다. 판정은 묻는 시점의 유효 기한과 비교해서, 오래된 관측은 "정상"이 아니라 "판단 불가"로 답합니다.
-
-구조는 Go 단일 바이너리(SQLite) + GCP VM의 5분 cron, 앞단은 Cloudflare Worker(접속 기록 D1, MCP)입니다. SLO·에러 버짓·번 레이트 알림, 포스트모템, 런북, 게임데이도 저장소에 있습니다. SRE 포트폴리오로 시작한 개인 프로젝트라 감시 대상 추천이나 오탐 제보 환영합니다.
+구조는 Go 단일 바이너리 + SQLite(Litestream으로 GCS 복제), GCP e2-micro 한 대의 5분 cron, 앞단 Cloudflare Worker입니다. SLO·에러 버짓·번 레이트 알림, 포스트모템, 런북을 같이 운영합니다.
 
 - 상태판: https://pamon.hyunsuhahaha.workers.dev/
 - 서비스별 답 페이지: https://pamon.hyunsuhahaha.workers.dev/s/
-- AI 연결 안내: https://pamon.hyunsuhahaha.workers.dev/llms.txt
+- 최근 장애 기록: https://pamon.hyunsuhahaha.workers.dev/i/
 - 소스: https://github.com/hyunsuhahaha/public-api-monitor
+
+추가했으면 하는 서비스가 있으면 알려 주세요.
 
 ---
 
 메모 (게시 전 삭제):
-- 숫자(160개, 24곳, 77개)는 README 기준입니다. 올리기 직전에 맞는지 확인하세요.
-- 데모용으로 실제 장애가 기록된 답 페이지 링크 하나를 덧붙이면 설득력이 큽니다(최근 장애가 있었던 서비스의 `/s/{id}.html`).
+- 숫자(160개)는 올리기 직전 상태판에서 확인하세요.
+- 최근에 더 눈에 띄는 장애(카카오, 홈택스 등)가 있었다면 국토부 사례 대신 그 장애 페이지를 넣으세요.

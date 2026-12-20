@@ -11,7 +11,7 @@
 **추가할 줄**
 
 ```markdown
-- [pamon](https://github.com/hyunsuhahaha/public-api-monitor) - External dependency monitor for 160 public APIs and SaaS with per-service SLOs, error budgets, burn-rate alerts, request-phase traces, postmortems and runbooks; open data via JSON, Atom and MCP.
+- [pamon](https://github.com/hyunsuhahaha/public-api-monitor) - External dependency monitor for 160 public APIs and SaaS with per-service SLOs, error budgets, burn-rate alerts, request-phase traces, postmortems and runbooks; open data via JSON and Atom.
 ```
 
 **PR 제목**: `Add pamon (external dependency monitoring with SLOs)`
@@ -52,7 +52,7 @@ I am the author.
 
 ---
 
-## 3. awesome-mcp-servers (punkpeye/awesome-mcp-servers)
+## 3. awesome-mcp-servers (punkpeye/awesome-mcp-servers) — Worker 재배포 전에는 보류
 
 이 목록은 형식이 엄격합니다. 범례 아이콘(🏠 로컬 / ☁️ 클라우드, 언어 아이콘 🏎️ Go, 📇 TypeScript/JS 등)과 섹션별 알파벳 순서를 README 상단 범례로 확인하세요. 서버 코드는 JavaScript(Cloudflare Worker)이고 원격(클라우드) 서비스입니다.
 
